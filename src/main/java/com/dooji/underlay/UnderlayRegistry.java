@@ -104,7 +104,21 @@ public final class UnderlayRegistry {
 
 	/** Any carpet: wool and moss carpets (CarpetBlock) and pale moss carpet (MossyCarpetBlock, a separate type). */
 	public static boolean isCarpetLike(Block block) {
-		return block instanceof CarpetBlock || block instanceof net.minecraft.world.level.block.MossyCarpetBlock;
+		if (block instanceof CarpetBlock || block instanceof net.minecraft.world.level.block.MossyCarpetBlock) {
+			return true;
+		}
+		// Modded carpets and rugs that are their own block type: named carpet or rug and lying flat on the floor.
+		String path = net.minecraft.core.registries.BuiltInRegistries.BLOCK.getKey(block).getPath();
+		if (!path.contains("carpet") && !path.contains("rug")) {
+			return false;
+		}
+		try {
+			net.minecraft.world.phys.shapes.VoxelShape shape = block.defaultBlockState()
+					.getShape(net.minecraft.world.level.EmptyBlockGetter.INSTANCE, net.minecraft.core.BlockPos.ZERO);
+			return !shape.isEmpty() && shape.max(net.minecraft.core.Direction.Axis.Y) <= 0.2;
+		} catch (RuntimeException e) {
+			return false;
+		}
 	}
 
 	/** The block types Underlay accepts as overlays out of the box. */

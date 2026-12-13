@@ -80,11 +80,6 @@ public class MinecraftClientMixin {
             return;
         }
         BlockPos pos = blockHit.getBlockPos();
-        if (player.getMainHandItem().getItem() instanceof net.minecraft.world.item.BlockItem mainItem
-                && com.dooji.underlay.UnderlayRegistry.isCarpetLike(mainItem.getBlock())) {
-            com.dooji.underlay.UnderlayPlacement.debug(client.level, "right-click reached Underlay holding carpet, target " + client.level.getBlockState(pos)
-                    + ", sneaking " + player.isShiftKeyDown() + ", room under " + com.dooji.underlay.UnderlayPlacement.canHostCarpet(client.level, pos, client.level.getBlockState(pos)));
-        }
         for (InteractionHand hand : InteractionHand.values()) {
             net.minecraft.world.item.ItemStack stack = player.getItemInHand(hand);
             if (!com.dooji.underlay.UnderlayPlacement.wantsPlaceUnder(player, client.level, pos, stack)) {
@@ -93,7 +88,6 @@ public class MinecraftClientMixin {
             long now = System.currentTimeMillis();
             if (now - underlay$lastPlaceUnder > 200) {
                 underlay$lastPlaceUnder = now;
-                com.dooji.underlay.UnderlayPlacement.debug(client.level, "right-click with carpet on " + client.level.getBlockState(pos) + ": asking server to slide it under");
                 ClientPlayNetworking.send(new com.dooji.underlay.network.payloads.PlaceUnderPayload(pos, hand == InteractionHand.OFF_HAND));
                 player.swing(hand, SwingAnimation.DEFAULT, false);
             }
