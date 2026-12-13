@@ -92,7 +92,9 @@ public final class UnderlayClientSelfTest {
 				return;
 			}
 			if (caseIndex >= CASES.size()) {
-				finish();
+				if (runCarpetSweep(client)) {
+					finish();
+				}
 				return;
 			}
 			runCase(client, CASES.get(caseIndex));
@@ -186,6 +188,70 @@ public final class UnderlayClientSelfTest {
 			caseIndex++;
 			caseTick = 0;
 		}
+	}
+
+	private static final BlockPos SWEEP_BED = BASE.offset(0, 0, 6);
+	private static List<Item> sweepItems;
+	private static int sweepIndex;
+	private static int sweepTick;
+
+	/** Every item in the game whose id says carpet or rug, slid under one anvil with a real right-click. Returns true when done. */
+	private static boolean runCarpetSweep(Minecraft client) {
+		IntegratedServer server = client.getSingleplayerServer();
+		if (sweepItems == null) {
+			sweepItems = new ArrayList<>();
+			for (Item candidate : BuiltInRegistries.ITEM) {
+				Identifier id = BuiltInRegistries.ITEM.getKey(candidate);
+				String path = id.getPath();
+				if ((path.contains("carpet") || path.contains("rug")) && candidate instanceof net.minecraft.world.item.BlockItem) {
+					sweepItems.add(candidate);
+				}
+			}
+			OUT.add("INFO carpet sweep: " + sweepItems.size() + " carpet or rug items found");
+			BlockPos stand = SWEEP_BED.offset(0, 0, -2);
+			server.execute(() -> {
+				ServerLevel level = server.overworld();
+				level.setBlock(SWEEP_BED, Blocks.ANVIL.defaultBlockState(), 3);
+				server.getPlayerList().getPlayers().get(0).connection.teleport(stand.getX() + 0.5, stand.getY(), stand.getZ() + 0.5, 0.0F, pitchFor(0.35));
+			});
+			sweepIndex = 0;
+			sweepTick = -40;
+		}
+		if (sweepIndex >= sweepItems.size()) {
+			return true;
+		}
+		sweepTick++;
+		Item carpetItem = sweepItems.get(sweepIndex);
+		String id = BuiltInRegistries.ITEM.getKey(carpetItem).toString();
+		if (sweepTick == 1) {
+			server.execute(() -> {
+				UnderlayManager.removeOverlayAndBroadcast(server.overworld(), SWEEP_BED);
+				ServerPlayer player = server.getPlayerList().getPlayers().get(0);
+				player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(carpetItem, 4));
+				player.setItemInHand(InteractionHand.OFF_HAND, ItemStack.EMPTY);
+			});
+		} else if (sweepTick == 20) {
+			client.player.setYRot(0.0F);
+			client.player.setXRot(pitchFor(0.35));
+		} else if (sweepTick == 25) {
+			pressRightMouse();
+		} else if (sweepTick == 28) {
+			net.minecraft.client.KeyMapping.set(RIGHT_MOUSE, false);
+		} else if (sweepTick == 55) {
+			boolean recognized = UnderlayRegistry.isCarpetLike(((net.minecraft.world.item.BlockItem) carpetItem).getBlock());
+			boolean overlay = UnderlayManagerClient.hasOverlay(SWEEP_BED);
+			BlockState under = overlay ? UnderlayManagerClient.getOverlay(SWEEP_BED) : null;
+			boolean right = under != null && under.getBlock() == ((net.minecraft.world.item.BlockItem) carpetItem).getBlock();
+			boolean onTop = UnderlayRegistry.isCarpetLike(client.level.getBlockState(SWEEP_BED.above()).getBlock());
+			OUT.add((right && !onTop ? "PASS " : "FAIL ") + "carpet sweep " + id + (recognized ? "" : " (not treated as carpet)")
+					+ (right ? "" : ", under anvil: " + (under == null ? "nothing" : under.getBlock().toString())) + (onTop ? ", landed on top of the anvil" : ""));
+			if (onTop) {
+				server.execute(() -> server.overworld().setBlock(SWEEP_BED.above(), Blocks.AIR.defaultBlockState(), 3));
+			}
+			sweepIndex++;
+			sweepTick = 0;
+		}
+		return false;
 	}
 
 	private static void setUpArena(IntegratedServer server) {
