@@ -72,7 +72,9 @@ public class UnderlayClient implements ClientModInitializer {
 
 				UnderlayRenderer.unregisterOverlay(pos);
 				UnderlayManagerClient.syncRemove(pos);
-				client.level.playSound(client.player, pos, state.getSoundType().getBreakSound(), SoundSource.BLOCKS, 1f, 1f);
+				if (state != null) {
+					state.getSounds(client.level).breakSound().ifPresent(sound -> client.level.playLocalSound(pos, sound, SoundSource.BLOCKS, 1f, 1f, false));
+				}
 			});
 		});
 

@@ -21,7 +21,7 @@ import net.minecraft.world.item.StandingAndWallBlockItem;
 import net.minecraft.world.item.context.BlockPlaceContext;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
-import net.minecraft.world.level.block.SoundType;
+import net.minecraft.world.level.block.sounds.BlockSoundSet;
 import net.minecraft.world.level.block.state.BlockState;
 import com.dooji.underlay.UnderlayRegistry;
 
@@ -125,8 +125,10 @@ public abstract class BlockItemMixin {
 				stack.shrink(1);
 			}
 
-			SoundType sounds = overlay.getSoundType();
-			world.playSound(null, pos, sounds.getPlaceSound(), SoundSource.BLOCKS, sounds.getVolume(), sounds.getPitch());
+			BlockSoundSet sounds = overlay.getSounds(world);
+			if (sounds.placeSound().isPresent()) {
+				world.playSound(null, pos, sounds.placeSound().get(), SoundSource.BLOCKS, sounds.volume(), sounds.pitch());
+			}
 		}
 
 		cir.setReturnValue(world.isClientSide() ? InteractionResult.SUCCESS : InteractionResult.SUCCESS_SERVER);
