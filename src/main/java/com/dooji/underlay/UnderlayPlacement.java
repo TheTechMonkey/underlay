@@ -46,6 +46,10 @@ public final class UnderlayPlacement {
 	private UnderlayPlacement() {
 	}
 
+	private static void debug(Level level, String message) {
+		Underlay.LOGGER.info("[underlay-debug " + (level != null && level.isClientSide() ? "client" : "server") + "] " + message);
+	}
+
 	/** True when a carpet fits under this block: something is there, it is not a full block, and the floor strip is not fully covered. */
 	public static boolean canHostCarpet(Level level, BlockPos pos, BlockState state) {
 		if (state.isAir() || !state.getFluidState().isEmpty() || state.getBlock() instanceof CarpetBlock || state.canBeReplaced()) {
@@ -90,8 +94,10 @@ public final class UnderlayPlacement {
 		BlockPos pos = hit.getBlockPos();
 		BlockState host = level.getBlockState(pos);
 		if (!canHostCarpet(level, pos, host)) {
+			debug(level, "carpet click on " + host + " at " + pos.toShortString() + ": no room under it, normal behavior");
 			return InteractionResult.PASS;
 		}
+		debug(level, "carpet click on " + host + " at " + pos.toShortString() + ": sliding carpet under");
 		if (level.isClientSide()) {
 			return InteractionResult.SUCCESS;
 		}
@@ -99,16 +105,19 @@ public final class UnderlayPlacement {
 			return InteractionResult.PASS;
 		}
 		if (!UnderlayRegistry.isOverlayBlock(serverLevel, carpet) || !UnderlayRegistry.canPlaceOverlayOn(serverLevel, host.getBlock())) {
+			debug(level, "blocked by overlay registry rules");
 			return InteractionResult.PASS;
 		}
 		if (UnderlayManager.hasOverlay(serverLevel, pos) && UnderlayManager.getOverlay(serverLevel, pos).getBlock() == carpet) {
 			return InteractionResult.FAIL;
 		}
 		if (!serverLevel.mayInteract(player, pos)) {
+			debug(level, "blocked: player may not build here");
 			return InteractionResult.FAIL;
 		}
 		BlockState overlay = carpet.defaultBlockState();
 		UnderlayManager.addOverlay(serverPlayer, serverLevel, pos, overlay, carpet);
+		debug(level, "overlay added: " + UnderlayManager.hasOverlay(serverLevel, pos));
 		if (!player.isCreative()) {
 			stack.shrink(1);
 		}
@@ -119,7 +128,12 @@ public final class UnderlayPlacement {
 
 	/** Mixin hook on BlockState.canBeReplaced(context): lets a non-full block take a carpet's space. */
 	public static boolean carpetReplaceable(BlockState carpetState, BlockPlaceContext context) {
-		return carpetState.getBlock() instanceof CarpetBlock && qualifiesForCarpetSwap(context);
+		if (!(carpetState.getBlock() instanceof CarpetBlock)) {
+			return false;
+		}
+		boolean ok = qualifiesForCarpetSwap(context);
+		debug(context.getLevel(), "placing " + context.getItemInHand().getItem() + " onto carpet: " + (ok ? "takes carpet space" : "stacks on top"));
+		return ok;
 	}
 
 	/** True when the item being placed is furniture-like: not sneaking, not a carpet or other overlay type, not a full block. */
@@ -192,8 +206,10 @@ public final class UnderlayPlacement {
 			if (now == entry.carpet()) {
 				continue;
 			}
+			debug(level, "carpet at " + pos.toShortString() + " covered by " + now);
 			if (canHostCarpet(level, pos, now) && !UnderlayManager.hasOverlay(level, pos)) {
 				UnderlayManager.addOverlayFromStructure(level, pos, entry.carpet());
+				debug(level, "kept carpet as underlay: " + UnderlayManager.hasOverlay(level, pos));
 			} else {
 				Containers.dropItemStack(level, pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5, new ItemStack(entry.carpet().getBlock()));
 			}
