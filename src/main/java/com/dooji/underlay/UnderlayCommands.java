@@ -1,7 +1,7 @@
 package com.dooji.underlay;
 
 import com.mojang.brigadier.Command;
-import com.mojang.brigadier.arguments.BoolArgumentType;
+import net.minecraft.commands.arguments.BooleanArgument;
 
 import net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback;
 import net.minecraft.commands.CommandSourceStack;
@@ -20,10 +20,10 @@ public class UnderlayCommands {
 						.then(Commands.literal("config")
 								.then(Commands.literal("edit")
 										.then(Commands.literal(UnderlayConfig.PLACE_ON_REPLACEABLE_BLOCKS_KEY)
-												.then(Commands.argument("value", BoolArgumentType.bool())
+												.then(Commands.argument("value", BooleanArgument.bool())
 														.executes(context -> setPlaceOnReplaceableBlocks(
 																context.getSource(),
-																BoolArgumentType.getBool(context, "value")))))))));
+																BooleanArgument.getBool(context, "value")))))))));
 	}
 
 	private static int setPlaceOnReplaceableBlocks(CommandSourceStack source, boolean value) {
