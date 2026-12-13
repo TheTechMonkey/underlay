@@ -1,0 +1,186 @@
+package com.dooji.underlay;
+
+import java.util.ArrayList;
+import java.util.List;
+
+import net.minecraft.core.BlockPos;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.sounds.SoundSource;
+import net.minecraft.world.Containers;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.InteractionResult;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.BlockItem;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.context.BlockPlaceContext;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.CarpetBlock;
+import net.minecraft.world.level.block.sounds.BlockSoundSet;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.shapes.BooleanOp;
+import net.minecraft.world.phys.shapes.Shapes;
+import net.minecraft.world.phys.shapes.VoxelShape;
+
+/**
+ * 26.4 port additions for carpets and furniture.
+ *
+ * Carpet into a block: right-clicking a bed, table, chest and so on with a carpet (not sneaking)
+ * slides the carpet under it, before the block gets to use the click (sleeping, sitting, opening).
+ *
+ * Block onto a carpet: placing a non-full block (bed, table, chest, ...) onto a carpet puts the
+ * block in the carpet's space and keeps the carpet as an underlay, so a rug doesn't need a gap
+ * under the furniture. Full blocks still stack on top as usual.
+ */
+public final class UnderlayPlacement {
+	private static final VoxelShape CARPET_SPACE = Shapes.box(0.0, 0.0, 0.0, 1.0, 1.0 / 16.0, 1.0);
+
+	private record PendingCarpet(ServerLevel level, BlockPos pos, BlockState carpet) {
+	}
+
+	private static final ThreadLocal<List<PendingCarpet>> PENDING = ThreadLocal.withInitial(ArrayList::new);
+
+	private UnderlayPlacement() {
+	}
+
+	/** True when a carpet fits under this block: something is there, it is not a full block, and the floor strip is not fully covered. */
+	public static boolean canHostCarpet(Level level, BlockPos pos, BlockState state) {
+		if (state.isAir() || !state.getFluidState().isEmpty() || state.getBlock() instanceof CarpetBlock || state.canBeReplaced()) {
+			return false;
+		}
+		VoxelShape shape = state.getShape(level, pos);
+		if (Block.isShapeFullBlock(shape)) {
+			return false;
+		}
+		return Shapes.joinIsNotEmpty(CARPET_SPACE, shape, BooleanOp.ONLY_FIRST);
+	}
+
+	private static boolean isPlainOverlayType(Block block) {
+		return UnderlayRegistry.isDefaultOverlayType(block);
+	}
+
+	/** UseBlockCallback: carpet into an existing block's space. */
+	public static InteractionResult onUseBlock(Player player, Level level, InteractionHand hand, BlockHitResult hit) {
+		if (player.isSpectator() || player.isShiftKeyDown()) {
+			return InteractionResult.PASS;
+		}
+		ItemStack stack = player.getItemInHand(hand);
+		if (!(stack.getItem() instanceof BlockItem blockItem) || !(blockItem.getBlock() instanceof CarpetBlock)) {
+			return InteractionResult.PASS;
+		}
+		Block carpet = blockItem.getBlock();
+		BlockPos pos = hit.getBlockPos();
+		BlockState host = level.getBlockState(pos);
+		if (!canHostCarpet(level, pos, host)) {
+			return InteractionResult.PASS;
+		}
+		if (level.isClientSide()) {
+			return InteractionResult.SUCCESS;
+		}
+		if (!(player instanceof ServerPlayer serverPlayer) || !(level instanceof ServerLevel serverLevel)) {
+			return InteractionResult.PASS;
+		}
+		if (!UnderlayRegistry.isOverlayBlock(serverLevel, carpet) || !UnderlayRegistry.canPlaceOverlayOn(serverLevel, host.getBlock())) {
+			return InteractionResult.PASS;
+		}
+		if (UnderlayManager.hasOverlay(serverLevel, pos) && UnderlayManager.getOverlay(serverLevel, pos).getBlock() == carpet) {
+			return InteractionResult.FAIL;
+		}
+		if (!serverLevel.mayInteract(player, pos)) {
+			return InteractionResult.FAIL;
+		}
+		BlockState overlay = carpet.defaultBlockState();
+		UnderlayManager.addOverlay(serverPlayer, serverLevel, pos, overlay, carpet);
+		if (!player.isCreative()) {
+			stack.shrink(1);
+		}
+		playPlace(serverLevel, pos, overlay);
+		player.swing(hand, true);
+		return InteractionResult.SUCCESS_SERVER;
+	}
+
+	/** Mixin hook on BlockState.canBeReplaced(context): lets a non-full block take a carpet's space. */
+	public static boolean carpetReplaceable(BlockState carpetState, BlockPlaceContext context) {
+		if (!(carpetState.getBlock() instanceof CarpetBlock)) {
+			return false;
+		}
+		Player player = context.getPlayer();
+		if (player != null && player.isShiftKeyDown()) {
+			return false;
+		}
+		if (!(context.getItemInHand().getItem() instanceof BlockItem blockItem)) {
+			return false;
+		}
+		Block placing = blockItem.getBlock();
+		if (placing instanceof CarpetBlock || isPlainOverlayType(placing)) {
+			return false;
+		}
+		Level level = context.getLevel();
+		VoxelShape shape;
+		try {
+			shape = placing.defaultBlockState().getShape(level, context.getClickedPos());
+		} catch (RuntimeException e) {
+			return false;
+		}
+		return !Block.isShapeFullBlock(shape) && Shapes.joinIsNotEmpty(CARPET_SPACE, shape, BooleanOp.ONLY_FIRST);
+	}
+
+	private static final ThreadLocal<int[]> PLACING = ThreadLocal.withInitial(() -> new int[1]);
+
+	/** Mixin hook on Level.setBlock: remembers carpets overwritten while a block item is being placed. */
+	public static void onSetBlock(Level level, BlockPos pos) {
+		if (PLACING.get()[0] <= 0 || !(level instanceof ServerLevel serverLevel)) {
+			return;
+		}
+		BlockState old = level.getBlockState(pos);
+		if (!(old.getBlock() instanceof CarpetBlock)) {
+			return;
+		}
+		List<PendingCarpet> pending = PENDING.get();
+		for (PendingCarpet entry : pending) {
+			if (entry.pos().equals(pos) && entry.level() == serverLevel) {
+				return;
+			}
+		}
+		pending.add(new PendingCarpet(serverLevel, pos.immutable(), old));
+	}
+
+	/** Called when BlockItem.place starts. */
+	public static void beginPlace() {
+		PLACING.get()[0] = 1;
+		PENDING.get().clear();
+	}
+
+	/** Called when BlockItem.place returns: carpets that got covered become underlays. */
+	public static void finishPlace() {
+		PLACING.get()[0] = 0;
+		List<PendingCarpet> pending = PENDING.get();
+		if (pending.isEmpty()) {
+			return;
+		}
+		List<PendingCarpet> copy = new ArrayList<>(pending);
+		pending.clear();
+		for (PendingCarpet entry : copy) {
+			ServerLevel level = entry.level();
+			BlockPos pos = entry.pos();
+			BlockState now = level.getBlockState(pos);
+			if (now == entry.carpet()) {
+				continue;
+			}
+			if (canHostCarpet(level, pos, now) && !UnderlayManager.hasOverlay(level, pos)) {
+				UnderlayManager.addOverlayFromStructure(level, pos, entry.carpet());
+			} else {
+				Containers.dropItemStack(level, pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5, new ItemStack(entry.carpet().getBlock()));
+			}
+		}
+	}
+
+	private static void playPlace(ServerLevel level, BlockPos pos, BlockState state) {
+		BlockSoundSet sounds = state.getSounds(level);
+		if (sounds.placeSound().isPresent()) {
+			level.playSound(null, pos, sounds.placeSound().get(), SoundSource.BLOCKS, sounds.volume(), sounds.pitch());
+		}
+	}
+}

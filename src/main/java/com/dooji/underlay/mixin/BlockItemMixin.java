@@ -30,6 +30,16 @@ public abstract class BlockItemMixin {
 	@Shadow
 	public abstract BlockPlaceContext updatePlacementContext(BlockPlaceContext context);
 
+	@Inject(method = "place", at = @At("HEAD"))
+	private void beginCarpetSwap(BlockPlaceContext context, CallbackInfoReturnable<InteractionResult> cir) {
+		com.dooji.underlay.UnderlayPlacement.beginPlace();
+	}
+
+	@Inject(method = "place", at = @At("RETURN"))
+	private void finishCarpetSwap(BlockPlaceContext context, CallbackInfoReturnable<InteractionResult> cir) {
+		com.dooji.underlay.UnderlayPlacement.finishPlace();
+	}
+
 	@Inject(method = "place", at = @At("HEAD"), cancellable = true)
 	private void preventDupePlacement(BlockPlaceContext context, CallbackInfoReturnable<InteractionResult> cir) {
 		BlockItem self = (BlockItem)(Object)this;

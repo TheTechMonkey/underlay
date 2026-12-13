@@ -25,6 +25,8 @@ public class Underlay implements ModInitializer {
 	public void onInitialize() {
 		UnderlayNetworking.init();
 		UnderlayCommands.register();
+		net.fabricmc.fabric.api.event.player.UseBlockCallback.EVENT.register(UnderlayPlacement::onUseBlock);
+		UnderlaySelfTest.register();
 		
 		ServerLevelEvents.LOAD.register((server, world) -> {
 			LOGGER.info("Loading overlays for world: " + world.dimension().identifier());

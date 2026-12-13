@@ -99,6 +99,11 @@ public final class UnderlayRegistry {
 			return true;
 		}
 
+		return isDefaultOverlayType(block);
+	}
+
+	/** The block types Underlay accepts as overlays out of the box. */
+	public static boolean isDefaultOverlayType(Block block) {
 		return block instanceof CarpetBlock
                 || block instanceof ButtonBlock
                 || block instanceof TrapDoorBlock
