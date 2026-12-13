@@ -62,7 +62,6 @@ dependencies {
 
 	// jade
 	compileOnly "maven.modrinth:nvQzSEkH:${jade_version}"
-	localRuntime "maven.modrinth:nvQzSEkH:${jade_version}"
 
 	// flashback
 	compileOnly "maven.modrinth:flashback:${flashback_version}"

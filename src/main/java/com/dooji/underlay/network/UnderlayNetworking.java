@@ -4,7 +4,9 @@ import java.util.HashMap;
 import java.util.Map;
 
 import com.dooji.underlay.UnderlayManager;
+import com.dooji.underlay.UnderlayDyeing;
 import com.dooji.underlay.network.payloads.AddOverlayPayload;
+import com.dooji.underlay.network.payloads.DyeOverlayPayload;
 import com.dooji.underlay.network.payloads.PickItemFromOverlayPayload;
 import com.dooji.underlay.network.payloads.RemoveOverlayPayload;
 import com.dooji.underlay.network.payloads.RequestOverlaySyncPayload;
@@ -21,7 +23,10 @@ import net.minecraft.nbt.NbtUtils;
 import net.minecraft.network.protocol.game.ClientboundSetHeldSlotPacket;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.Containers;
+import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.state.BlockState;
@@ -34,6 +39,7 @@ public class UnderlayNetworking {
 		PayloadTypeRegistry.clientboundPlay().register(RemoveOverlayPayload.ID, RemoveOverlayPayload.CODEC);
 		PayloadTypeRegistry.serverboundPlay().register(PickItemFromOverlayPayload.ID, PickItemFromOverlayPayload.CODEC);
 		PayloadTypeRegistry.serverboundPlay().register(RequestOverlaySyncPayload.ID, RequestOverlaySyncPayload.CODEC);
+		PayloadTypeRegistry.serverboundPlay().register(DyeOverlayPayload.ID, DyeOverlayPayload.CODEC);
 
 		ServerPlayConnectionEvents.JOIN.register((handler, sender, server) -> {
 			syncOverlaysToPlayer(handler.getPlayer());
@@ -101,6 +107,30 @@ public class UnderlayNetworking {
 					}
 				}
 			}
+		});
+
+		ServerPlayNetworking.registerGlobalReceiver(DyeOverlayPayload.ID, (payload, context) -> {
+			ServerPlayer player = context.player();
+			ServerLevel world = (ServerLevel) player.level();
+			BlockPos pos = payload.pos();
+
+			if (!world.mayInteract(player, pos) || !player.canInteractWithBlock(pos, 1.0) || !UnderlayManager.hasOverlay(world, pos)) {
+				return;
+			}
+
+			InteractionHand hand = UnderlayDyeing.dyeColor(player.getMainHandItem()) != null ? InteractionHand.MAIN_HAND : InteractionHand.OFF_HAND;
+			ItemStack dye = player.getItemInHand(hand);
+			BlockState recolored = UnderlayDyeing.recolored(UnderlayManager.getOverlay(world, pos), UnderlayDyeing.dyeColor(dye));
+			if (recolored == null) {
+				return;
+			}
+
+			UnderlayManager.replaceOverlay(world, pos, recolored);
+			world.playSound(null, pos, SoundEvents.DYE_USE, SoundSource.BLOCKS, 1.0F, 1.0F);
+			if (!player.isCreative()) {
+				dye.shrink(1);
+			}
+			player.swing(hand, true);
 		});
 
 		ServerPlayNetworking.registerGlobalReceiver(RequestOverlaySyncPayload.ID, (payload, context) -> {

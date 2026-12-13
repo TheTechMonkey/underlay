@@ -32,3 +32,12 @@ This mod adds an API that lets you mark your blocks as "yes you can behave like 
   ]
 }
 ```
+
+---
+
+## Unofficial Fabric 26.4 port
+
+This branch (`26.4-fabric`) is TechMonkey's unofficial port of Dooji's Underlay to Minecraft 26.4, Fabric only. Same GPL-3.0 license.
+
+Added in the port:
+- **Dye overlays:** right-click a carpet or wool overlay with a dye to recolor it. The block on top (a bed, for example) is left alone. Works with any mod's carpet or wool that has the same `<color>_carpet` or `<color>_wool` naming, and fits alongside Wool Tweaks, which recolors normally placed wool and carpet.

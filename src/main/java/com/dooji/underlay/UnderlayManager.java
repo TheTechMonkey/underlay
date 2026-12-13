@@ -72,6 +72,17 @@ public class UnderlayManager {
         }
     }
 
+    /** Swaps an existing overlay for another state in place, without dropping anything (26.4 port: dyeing). */
+    public static void replaceOverlay(ServerLevel world, BlockPos pos, BlockState blockState) {
+        Map<BlockPos, BlockState> worldOverlays = OVERLAYS.get(getDimensionKey(world));
+        if (worldOverlays == null || !worldOverlays.containsKey(pos)) {
+            return;
+        }
+        worldOverlays.put(pos.immutable(), blockState);
+        UnderlayNetworking.broadcastAdd(world, pos);
+        UnderlayPersistenceHandler.markDirty(world);
+    }
+
     public static boolean removeOverlay(Level world, BlockPos pos) {
         if (world == null || pos == null) {
             return false;

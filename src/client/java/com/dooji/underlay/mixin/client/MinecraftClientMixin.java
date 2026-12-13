@@ -10,11 +10,16 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 import com.dooji.underlay.UnderlayClient;
 import com.dooji.underlay.UnderlayManagerClient;
 import com.dooji.underlay.UnderlayRaycast;
+import com.dooji.underlay.UnderlayDyeing;
+import com.dooji.underlay.network.payloads.DyeOverlayPayload;
 import com.dooji.underlay.network.payloads.PickItemFromOverlayPayload;
 
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.minecraft.client.Minecraft;
 import net.minecraft.core.BlockPos;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.item.DyeColor;
+import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.HitResult;
@@ -59,6 +64,34 @@ public class MinecraftClientMixin {
             cir.setReturnValue(false);
             cir.cancel();
         }
+    }
+
+    // 26.4 port: right-clicking an overlay carpet with a dye recolors the carpet, not the block on top of it
+    // (so dyeing the rug under a bed doesn't dye the bed). Matches Wool Tweaks for normal carpets.
+    @Inject(method = "startUseItem", at = @At("HEAD"), cancellable = true)
+    private void dyeOverlay(CallbackInfo ci) {
+        Minecraft client = Minecraft.getInstance();
+        Player player = client.player;
+        if (player == null || player.isShiftKeyDown()) {
+            return;
+        }
+        BlockPos overlayPos = UnderlayClient.findOverlayUnderCrosshair(client);
+        if (overlayPos == null || !UnderlayManagerClient.hasOverlay(overlayPos)) {
+            return;
+        }
+        DyeColor color = UnderlayDyeing.dyeColor(player.getMainHandItem());
+        InteractionHand hand = InteractionHand.MAIN_HAND;
+        if (color == null) {
+            color = UnderlayDyeing.dyeColor(player.getOffhandItem());
+            hand = InteractionHand.OFF_HAND;
+        }
+        BlockState overlay = UnderlayManagerClient.getOverlay(overlayPos);
+        if (color == null || UnderlayDyeing.recolored(overlay, color) == null) {
+            return;
+        }
+        ClientPlayNetworking.send(new DyeOverlayPayload(overlayPos));
+        player.swing(hand);
+        ci.cancel();
     }
 
     @Inject(method = "pickBlockOrEntity", at = @At("HEAD"), cancellable = true)
