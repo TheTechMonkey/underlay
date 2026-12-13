@@ -97,7 +97,7 @@ public final class UnderlayPlacement {
 			stack.shrink(1);
 		}
 		playPlace(serverLevel, pos, overlay);
-		player.swing(hand, true);
+		player.swing(hand, net.minecraft.world.item.component.SwingAnimation.DEFAULT, true);
 		return InteractionResult.SUCCESS_SERVER;
 	}
 

@@ -18,7 +18,6 @@ import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.BedBlock;
-import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
@@ -63,49 +62,49 @@ public final class UnderlaySelfTest {
 
 			// A: bed first, then carpet into the bed's space
 			BlockPos bedA = new BlockPos(bx, y, bz);
-			use(player, level, Items.RED_BED, bedA.below(), Direction.UP);
+			use(player, level, Items.BED.red(), bedA.below(), Direction.UP);
 			check(out, "A bed placed", level.getBlockState(bedA).getBlock() instanceof BedBlock && level.getBlockState(bedA.south()).getBlock() instanceof BedBlock);
-			InteractionResult carpetResult = use(player, level, Items.WHITE_CARPET, bedA, Direction.UP);
+			InteractionResult carpetResult = use(player, level, Items.CARPET.white(), bedA, Direction.UP);
 			check(out, "A carpet slides under bed (" + carpetResult + ")", UnderlayManager.hasOverlay(level, bedA)
-					&& UnderlayManager.getOverlay(level, bedA).is(Blocks.WHITE_CARPET));
+					&& UnderlayManager.getOverlay(level, bedA).is(Blocks.CARPET.white()));
 			check(out, "A no carpet on top of bed", level.getBlockState(bedA.above()).isAir());
-			use(player, level, Items.WHITE_CARPET, bedA.south(), Direction.UP);
+			use(player, level, Items.CARPET.white(), bedA.south(), Direction.UP);
 			check(out, "A carpet under bed head", UnderlayManager.hasOverlay(level, bedA.south()));
 
 			// B: carpet first, then a bed onto it
 			BlockPos bedB = new BlockPos(bx + 4, y, bz);
-			level.setBlock(bedB, Blocks.BLUE_CARPET.defaultBlockState(), 3);
-			level.setBlock(bedB.south(), Blocks.BLUE_CARPET.defaultBlockState(), 3);
-			use(player, level, Items.RED_BED, bedB, Direction.UP);
+			level.setBlock(bedB, Blocks.CARPET.blue().defaultBlockState(), 3);
+			level.setBlock(bedB.south(), Blocks.CARPET.blue().defaultBlockState(), 3);
+			use(player, level, Items.BED.red(), bedB, Direction.UP);
 			check(out, "B bed takes the carpet space", level.getBlockState(bedB).getBlock() instanceof BedBlock
 					&& level.getBlockState(bedB.south()).getBlock() instanceof BedBlock);
 			check(out, "B carpets kept under bed", UnderlayManager.hasOverlay(level, bedB) && UnderlayManager.hasOverlay(level, bedB.south())
-					&& UnderlayManager.getOverlay(level, bedB).is(Blocks.BLUE_CARPET));
+					&& UnderlayManager.getOverlay(level, bedB).is(Blocks.CARPET.blue()));
 
 			// C: full block onto carpet still stacks on top
 			BlockPos stoneC = new BlockPos(bx + 8, y, bz);
-			level.setBlock(stoneC, Blocks.GREEN_CARPET.defaultBlockState(), 3);
+			level.setBlock(stoneC, Blocks.CARPET.green().defaultBlockState(), 3);
 			use(player, level, Items.OAK_PLANKS, stoneC, Direction.UP);
-			check(out, "C planks go on top of carpet", level.getBlockState(stoneC).is(Blocks.GREEN_CARPET) && level.getBlockState(stoneC.above()).is(Blocks.OAK_PLANKS));
+			check(out, "C planks go on top of carpet", level.getBlockState(stoneC).is(Blocks.CARPET.green()) && level.getBlockState(stoneC.above()).is(Blocks.OAK_PLANKS));
 
 			// D: chest onto carpet
 			BlockPos chestD = new BlockPos(bx + 12, y, bz);
-			level.setBlock(chestD, Blocks.RED_CARPET.defaultBlockState(), 3);
+			level.setBlock(chestD, Blocks.CARPET.red().defaultBlockState(), 3);
 			use(player, level, Items.CHEST, chestD, Direction.UP);
 			check(out, "D chest with carpet under it", level.getBlockState(chestD).is(Blocks.CHEST) && UnderlayManager.hasOverlay(level, chestD));
 
 			// E: sneaking keeps vanilla stacking
 			BlockPos sneakE = new BlockPos(bx + 16, y, bz);
-			level.setBlock(sneakE, Blocks.YELLOW_CARPET.defaultBlockState(), 3);
+			level.setBlock(sneakE, Blocks.CARPET.yellow().defaultBlockState(), 3);
 			player.setShiftKeyDown(true);
 			use(player, level, Items.CHEST, sneakE, Direction.UP);
 			player.setShiftKeyDown(false);
-			check(out, "E sneak puts chest on top", level.getBlockState(sneakE).is(Blocks.YELLOW_CARPET) && level.getBlockState(sneakE.above()).is(Blocks.CHEST));
+			check(out, "E sneak puts chest on top", level.getBlockState(sneakE).is(Blocks.CARPET.yellow()) && level.getBlockState(sneakE.above()).is(Blocks.CHEST));
 
 			// F: carpet onto plain floor still places normally
 			BlockPos floorF = new BlockPos(bx + 20, y, bz);
-			use(player, level, Items.WHITE_CARPET, floorF.below(), Direction.UP);
-			check(out, "F carpet on floor", level.getBlockState(floorF).is(Blocks.WHITE_CARPET));
+			use(player, level, Items.CARPET.white(), floorF.below(), Direction.UP);
+			check(out, "F carpet on floor", level.getBlockState(floorF).is(Blocks.CARPET.white()));
 		} catch (Throwable t) {
 			out.add("FAIL exception " + t);
 			Underlay.LOGGER.error("Underlay self-test crashed", t);
