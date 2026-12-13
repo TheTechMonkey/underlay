@@ -106,6 +106,9 @@ public final class UnderlaySelfTest {
 			BlockPos floorF = new BlockPos(bx + 20, y, bz);
 			use(player, level, Items.CARPET.white(), floorF.below(), Direction.UP);
 			check(out, "F carpet on floor", level.getBlockState(floorF).is(Blocks.CARPET.white()));
+
+			// G: nothing left switched on after placing
+			check(out, "G carpet not replaceable outside placement", !Blocks.CARPET.white().defaultBlockState().canBeReplaced());
 		} catch (Throwable t) {
 			out.add("FAIL exception " + t);
 			Underlay.LOGGER.error("Underlay self-test crashed", t);

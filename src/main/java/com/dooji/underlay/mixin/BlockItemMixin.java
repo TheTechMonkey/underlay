@@ -1,5 +1,7 @@
 package com.dooji.underlay.mixin;
 
+import com.llamalad7.mixinextras.injector.wrapmethod.WrapMethod;
+import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.injection.At;
@@ -30,14 +32,14 @@ public abstract class BlockItemMixin {
 	@Shadow
 	public abstract BlockPlaceContext updatePlacementContext(BlockPlaceContext context);
 
-	@Inject(method = "place", at = @At("HEAD"))
-	private void beginCarpetSwap(BlockPlaceContext context, CallbackInfoReturnable<InteractionResult> cir) {
-		com.dooji.underlay.UnderlayPlacement.beginPlace();
-	}
-
-	@Inject(method = "place", at = @At("RETURN"))
-	private void finishCarpetSwap(BlockPlaceContext context, CallbackInfoReturnable<InteractionResult> cir) {
-		com.dooji.underlay.UnderlayPlacement.finishPlace();
+	@WrapMethod(method = "place")
+	private InteractionResult underlay$carpetSwap(BlockPlaceContext context, Operation<InteractionResult> original) {
+		com.dooji.underlay.UnderlayPlacement.beginPlace(context);
+		try {
+			return original.call(context);
+		} finally {
+			com.dooji.underlay.UnderlayPlacement.finishPlace();
+		}
 	}
 
 	@Inject(method = "place", at = @At("HEAD"), cancellable = true)

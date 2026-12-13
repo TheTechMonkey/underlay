@@ -20,4 +20,11 @@ public abstract class BlockStateCarpetMixin {
 			cir.setReturnValue(true);
 		}
 	}
+
+	@Inject(method = "canBeReplaced()Z", at = @At("HEAD"), cancellable = true)
+	private void underlay$carpetUnderFootprint(CallbackInfoReturnable<Boolean> cir) {
+		if (UnderlayPlacement.carpetReplaceableDuringPlace((BlockState) (Object) this)) {
+			cir.setReturnValue(true);
+		}
+	}
 }

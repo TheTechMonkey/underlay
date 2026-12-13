@@ -4,6 +4,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundSource;
@@ -50,11 +51,26 @@ public final class UnderlayPlacement {
 		if (state.isAir() || !state.getFluidState().isEmpty() || state.getBlock() instanceof CarpetBlock || state.canBeReplaced()) {
 			return false;
 		}
+		if (isDecocraft(state.getBlock())) {
+			return true;
+		}
 		VoxelShape shape = state.getShape(level, pos);
 		if (Block.isShapeFullBlock(shape)) {
 			return false;
 		}
 		return Shapes.joinIsNotEmpty(CARPET_SPACE, shape, BooleanOp.ONLY_FIRST);
+	}
+
+	/** Decocraft furniture: its outlines cover the floor even where the model leaves room for a rug. */
+	public static boolean isDecocraft(Block block) {
+		return BuiltInRegistries.BLOCK.getKey(block).getNamespace().startsWith("decocraft");
+	}
+
+	private static final ThreadLocal<boolean[]> SWAP_ALLOWED = ThreadLocal.withInitial(() -> new boolean[1]);
+
+	/** Mixin hook on the plain BlockState.canBeReplaced(): Decocraft checks a furniture footprint with it. */
+	public static boolean carpetReplaceableDuringPlace(BlockState state) {
+		return state.getBlock() instanceof CarpetBlock && SWAP_ALLOWED.get()[0];
 	}
 
 	private static boolean isPlainOverlayType(Block block) {
@@ -103,9 +119,11 @@ public final class UnderlayPlacement {
 
 	/** Mixin hook on BlockState.canBeReplaced(context): lets a non-full block take a carpet's space. */
 	public static boolean carpetReplaceable(BlockState carpetState, BlockPlaceContext context) {
-		if (!(carpetState.getBlock() instanceof CarpetBlock)) {
-			return false;
-		}
+		return carpetState.getBlock() instanceof CarpetBlock && qualifiesForCarpetSwap(context);
+	}
+
+	/** True when the item being placed is furniture-like: not sneaking, not a carpet or other overlay type, not a full block. */
+	public static boolean qualifiesForCarpetSwap(BlockPlaceContext context) {
 		Player player = context.getPlayer();
 		if (player != null && player.isShiftKeyDown()) {
 			return false;
@@ -116,6 +134,9 @@ public final class UnderlayPlacement {
 		Block placing = blockItem.getBlock();
 		if (placing instanceof CarpetBlock || isPlainOverlayType(placing)) {
 			return false;
+		}
+		if (isDecocraft(placing)) {
+			return true;
 		}
 		Level level = context.getLevel();
 		VoxelShape shape;
@@ -148,7 +169,8 @@ public final class UnderlayPlacement {
 	}
 
 	/** Called when BlockItem.place starts. */
-	public static void beginPlace() {
+	public static void beginPlace(BlockPlaceContext context) {
+		SWAP_ALLOWED.get()[0] = qualifiesForCarpetSwap(context);
 		PLACING.get()[0] = 1;
 		PENDING.get().clear();
 	}
@@ -156,6 +178,7 @@ public final class UnderlayPlacement {
 	/** Called when BlockItem.place returns: carpets that got covered become underlays. */
 	public static void finishPlace() {
 		PLACING.get()[0] = 0;
+		SWAP_ALLOWED.get()[0] = false;
 		List<PendingCarpet> pending = PENDING.get();
 		if (pending.isEmpty()) {
 			return;
