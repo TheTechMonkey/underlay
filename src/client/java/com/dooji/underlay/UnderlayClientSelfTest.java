@@ -13,6 +13,8 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.server.IntegratedServer;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
@@ -33,15 +35,24 @@ import net.minecraft.world.phys.HitResult;
  * the game folder. Writes PASS/FAIL lines to underlay-clienttest-result.txt.
  */
 public final class UnderlayClientSelfTest {
-	private record Case(String name, BlockPos target, Item held, boolean expectBedAtTarget) {
+	/** pre: item placed first by a real click on the floor (null for none); carpets: lay a 3x3 of carpet first. */
+	private record Case(String name, BlockPos target, String held, String pre, boolean carpets, boolean expectFurniture, double aimHeight) {
 	}
 
 	private static final BlockPos BASE = new BlockPos(300, 200, 300);
 	private static final List<Case> CASES = List.of(
-			new Case("carpet under anvil", BASE.offset(0, 0, 2), Items.CARPET.white(), false),
-			new Case("carpet under grindstone", BASE.offset(4, 0, 2), Items.CARPET.lime(), false),
-			new Case("carpet under bed", BASE.offset(8, 0, 2), Items.CARPET.blue(), false),
-			new Case("bed onto carpet", BASE.offset(12, 0, 2), Items.BED.red(), true));
+			new Case("carpet under anvil", BASE.offset(0, 0, 2), "minecraft:white_carpet", null, false, false, 0.35),
+			new Case("carpet under grindstone", BASE.offset(4, 0, 2), "minecraft:lime_carpet", null, false, false, 0.35),
+			new Case("carpet under bed", BASE.offset(8, 0, 2), "minecraft:blue_carpet", null, false, false, 0.35),
+			new Case("bed onto carpet", BASE.offset(12, 0, 2), "minecraft:red_bed", null, true, true, 0.03),
+			new Case("carpet under Decocraft kitchen table", BASE.offset(18, 0, 2), "minecraft:white_carpet", "decocraft:kitchen_table_oak", false, false, 0.75),
+			new Case("Decocraft kitchen table onto carpet", BASE.offset(24, 0, 2), "decocraft:kitchen_table_oak", null, true, true, 0.03),
+			new Case("carpet under Decocraft modular table", BASE.offset(30, 0, 2), "minecraft:white_carpet", "decocraft:wooden_table_oak", false, false, 0.75),
+			new Case("Decocraft modular table onto carpet", BASE.offset(36, 0, 2), "decocraft:wooden_table_oak", null, true, true, 0.03),
+			new Case("carpet under Decocraft chair", BASE.offset(42, 0, 2), "minecraft:white_carpet", "decocraft:chair_1_oak", false, false, 0.5),
+			new Case("Decocraft chair onto carpet", BASE.offset(48, 0, 2), "decocraft:chair_1_oak", null, true, true, 0.03),
+			new Case("carpet under Decocraft armchair", BASE.offset(54, 0, 2), "minecraft:white_carpet", "decocraft:armchair_black", false, false, 0.5),
+			new Case("Decocraft armchair onto carpet", BASE.offset(60, 0, 2), "decocraft:armchair_black", null, true, true, 0.03));
 
 	private static int tick;
 	private static int caseIndex = -1;
@@ -90,38 +101,73 @@ public final class UnderlayClientSelfTest {
 		}
 	}
 
+	private static Item item(String id) {
+		return BuiltInRegistries.ITEM.getValue(Identifier.parse(id));
+	}
+
+	private static void give(Minecraft client, String id) {
+		IntegratedServer server = client.getSingleplayerServer();
+		server.execute(() -> {
+			ServerPlayer player = server.getPlayerList().getPlayers().get(0);
+			player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(item(id), 16));
+			player.setItemInHand(InteractionHand.OFF_HAND, ItemStack.EMPTY);
+		});
+	}
+
+	private static float pitchFor(double aimHeight) {
+		return (float) Math.toDegrees(Math.atan2(1.62 - aimHeight, 2.0));
+	}
+
+	private static String aimDescription(Minecraft client) {
+		HitResult hit = client.hitResult;
+		return hit instanceof BlockHitResult b && hit.getType() == HitResult.Type.BLOCK
+				? client.level.getBlockState(b.getBlockPos()).getBlock() + " at " + b.getBlockPos().toShortString() + " face " + b.getDirection()
+				: String.valueOf(hit == null ? null : hit.getType());
+	}
+
 	private static void runCase(Minecraft client, Case test) {
 		caseTick++;
 		BlockPos stand = test.target().offset(0, 0, -2);
-		float pitch = (float) Math.toDegrees(Math.atan2(1.62 - 0.35, 2.0));
 		if (caseTick == 1) {
+			if (item(test.held()) == Items.AIR || (test.pre() != null && item(test.pre()) == Items.AIR)) {
+				OUT.add("SKIP " + test.name() + ": item not found");
+				caseIndex++;
+				caseTick = 0;
+				return;
+			}
 			IntegratedServer server = client.getSingleplayerServer();
-			server.execute(() -> {
-				ServerPlayer player = server.getPlayerList().getPlayers().get(0);
-				player.connection.teleport(stand.getX() + 0.5, stand.getY(), stand.getZ() + 0.5, 0.0F, pitch);
-				player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(test.held(), 16));
-				player.setItemInHand(InteractionHand.OFF_HAND, ItemStack.EMPTY);
-			});
-		} else if (caseTick == 30) {
+			server.execute(() -> server.getPlayerList().getPlayers().get(0).connection.teleport(stand.getX() + 0.5, stand.getY(), stand.getZ() + 0.5, 0.0F, 30.0F));
+			if (test.pre() != null) {
+				give(client, test.pre());
+			}
+		} else if (caseTick == 30 && test.pre() != null) {
 			client.player.setYRot(0.0F);
-			client.player.setXRot(pitch);
-		} else if (caseTick == 35) {
-			HitResult hit = client.hitResult;
-			String aim = hit instanceof BlockHitResult b && hit.getType() == HitResult.Type.BLOCK
-					? client.level.getBlockState(b.getBlockPos()).getBlock() + " at " + b.getBlockPos().toShortString() + " face " + b.getDirection()
-					: String.valueOf(hit == null ? null : hit.getType());
-			OUT.add("INFO " + test.name() + ": holding " + client.player.getMainHandItem() + ", aiming at " + aim);
+			client.player.setXRot(pitchFor(0.0));
+		} else if (caseTick == 35 && test.pre() != null) {
+			OUT.add("INFO " + test.name() + ": placing " + test.pre() + " first, aiming at " + aimDescription(client));
 			((MinecraftUseInvoker) client).underlay$startUseItem();
-		} else if (caseTick == 75) {
+		} else if (caseTick == 60) {
+			if (test.pre() != null) {
+				OUT.add("INFO " + test.name() + ": after placing, block at target is " + client.level.getBlockState(test.target()).getBlock());
+			}
+			give(client, test.held());
+		} else if (caseTick == 90) {
+			client.player.setYRot(0.0F);
+			client.player.setXRot(pitchFor(test.aimHeight()));
+		} else if (caseTick == 95) {
+			OUT.add("INFO " + test.name() + ": holding " + client.player.getMainHandItem() + ", aiming at " + aimDescription(client));
+			((MinecraftUseInvoker) client).underlay$startUseItem();
+		} else if (caseTick == 135) {
 			BlockPos target = test.target();
 			boolean overlay = UnderlayManagerClient.hasOverlay(target);
+			BlockState now = client.level.getBlockState(target);
 			boolean ok;
-			if (test.expectBedAtTarget()) {
-				ok = client.level.getBlockState(target).getBlock() instanceof BedBlock && overlay;
-				OUT.add("INFO " + test.name() + ": block now " + client.level.getBlockState(target).getBlock() + ", carpet kept " + overlay);
+			if (test.expectFurniture()) {
+				ok = !now.isAir() && !(now.getBlock() instanceof net.minecraft.world.level.block.CarpetBlock) && overlay;
+				OUT.add("INFO " + test.name() + ": block now " + now.getBlock() + ", carpet kept " + overlay);
 			} else {
-				ok = overlay && client.level.getBlockState(target.above()).isAir();
-				OUT.add("INFO " + test.name() + ": carpet under " + overlay + ", above " + client.level.getBlockState(target.above()).getBlock());
+				ok = overlay && !(client.level.getBlockState(target.above()).getBlock() instanceof net.minecraft.world.level.block.CarpetBlock);
+				OUT.add("INFO " + test.name() + ": block " + now.getBlock() + ", carpet under " + overlay + ", above " + client.level.getBlockState(target.above()).getBlock());
 			}
 			OUT.add((ok ? "PASS " : "FAIL ") + test.name());
 			caseIndex++;
@@ -132,8 +178,8 @@ public final class UnderlayClientSelfTest {
 	private static void setUpArena(IntegratedServer server) {
 		server.execute(() -> {
 			ServerLevel level = server.overworld();
-			for (int x = BASE.getX() - 3; x <= BASE.getX() + 16; x++) {
-				for (int z = BASE.getZ() - 4; z <= BASE.getZ() + 6; z++) {
+			for (int x = BASE.getX() - 4; x <= BASE.getX() + 66; x++) {
+				for (int z = BASE.getZ() - 4; z <= BASE.getZ() + 8; z++) {
 					for (int y = BASE.getY() - 1; y <= BASE.getY() + 4; y++) {
 						BlockPos pos = new BlockPos(x, y, z);
 						UnderlayManager.removeOverlayAndBroadcast(level, pos);
@@ -148,8 +194,16 @@ public final class UnderlayClientSelfTest {
 					.setValue(BlockStateProperties.BED_PART, BedPart.FOOT);
 			level.setBlock(CASES.get(2).target(), foot, 3);
 			level.setBlock(CASES.get(2).target().south(), foot.setValue(BlockStateProperties.BED_PART, BedPart.HEAD), 3);
-			level.setBlock(CASES.get(3).target(), Blocks.CARPET.yellow().defaultBlockState(), 3);
-			level.setBlock(CASES.get(3).target().south(), Blocks.CARPET.yellow().defaultBlockState(), 3);
+			for (Case test : CASES) {
+				if (!test.carpets()) {
+					continue;
+				}
+				for (int dx = -1; dx <= 1; dx++) {
+					for (int dz = 0; dz <= 2; dz++) {
+						level.setBlock(test.target().offset(dx, 0, dz), Blocks.CARPET.yellow().defaultBlockState(), 3);
+					}
+				}
+			}
 		});
 	}
 
