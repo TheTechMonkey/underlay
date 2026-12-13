@@ -52,6 +52,7 @@ public final class UnderlaySelfTest {
 			for (int x = bx - 2; x <= bx + 24; x++) {
 				for (int z = bz - 4; z <= bz + 4; z++) {
 					for (int yy = y - 1; yy <= y + 4; yy++) {
+						UnderlayManager.removeOverlay(level, new BlockPos(x, yy, z));
 						level.setBlock(new BlockPos(x, yy, z), yy == y - 1 ? Blocks.STONE.defaultBlockState() : Blocks.AIR.defaultBlockState(), 3);
 					}
 				}
@@ -65,7 +66,7 @@ public final class UnderlaySelfTest {
 			use(player, level, Items.BED.red(), bedA.below(), Direction.UP);
 			check(out, "A bed placed", level.getBlockState(bedA).getBlock() instanceof BedBlock && level.getBlockState(bedA.south()).getBlock() instanceof BedBlock);
 			InteractionResult carpetResult = use(player, level, Items.CARPET.white(), bedA, Direction.UP);
-			check(out, "A carpet slides under bed (" + carpetResult + ")", UnderlayManager.hasOverlay(level, bedA)
+			check(out, "A carpet slides under bed (" + carpetResult + ")", carpetResult.consumesAction() && UnderlayManager.hasOverlay(level, bedA)
 					&& UnderlayManager.getOverlay(level, bedA).is(Blocks.CARPET.white()));
 			check(out, "A no carpet on top of bed", level.getBlockState(bedA.above()).isAir());
 			use(player, level, Items.CARPET.white(), bedA.south(), Direction.UP);
