@@ -82,7 +82,7 @@ public abstract class StructureTemplateMixin {
         resultNbt.put("underlay_overlays", overlays);
     }
 
-    @Inject(method = "load", at = @At("TAIL"))
+    @Inject(method = "loadFrom", at = @At("TAIL"))
     private void readOverlays(HolderGetter<Block> blockLookup, CompoundTag nbt, CallbackInfo ci) {
         relativeOverlays.clear();
         ListTag overlays = nbt.getListOrEmpty("underlay_overlays");
