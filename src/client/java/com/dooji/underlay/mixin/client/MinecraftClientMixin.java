@@ -80,6 +80,11 @@ public class MinecraftClientMixin {
             return;
         }
         BlockPos pos = blockHit.getBlockPos();
+        if (player.getMainHandItem().getItem() instanceof net.minecraft.world.item.BlockItem mainItem
+                && mainItem.getBlock() instanceof net.minecraft.world.level.block.CarpetBlock) {
+            com.dooji.underlay.UnderlayPlacement.debug(client.level, "right-click reached Underlay holding carpet, target " + client.level.getBlockState(pos)
+                    + ", sneaking " + player.isShiftKeyDown() + ", room under " + com.dooji.underlay.UnderlayPlacement.canHostCarpet(client.level, pos, client.level.getBlockState(pos)));
+        }
         for (InteractionHand hand : InteractionHand.values()) {
             net.minecraft.world.item.ItemStack stack = player.getItemInHand(hand);
             if (!com.dooji.underlay.UnderlayPlacement.wantsPlaceUnder(player, client.level, pos, stack)) {

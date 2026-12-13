@@ -101,6 +101,14 @@ public final class UnderlayClientSelfTest {
 		}
 	}
 
+	private static final com.mojang.blaze3d.platform.InputConstants.Key RIGHT_MOUSE = com.mojang.blaze3d.platform.InputConstants.Type.MOUSE.getOrCreate(1);
+
+	/** Presses the right mouse button the way the mouse does, so the game's own key handling runs. */
+	private static void pressRightMouse() {
+		net.minecraft.client.KeyMapping.set(RIGHT_MOUSE, true);
+		net.minecraft.client.KeyMapping.click(RIGHT_MOUSE);
+	}
+
 	private static Item item(String id) {
 		return BuiltInRegistries.ITEM.getValue(Identifier.parse(id));
 	}
@@ -127,6 +135,9 @@ public final class UnderlayClientSelfTest {
 
 	private static void runCase(Minecraft client, Case test) {
 		caseTick++;
+		if (caseTick == 38 || caseTick == 98) {
+			net.minecraft.client.KeyMapping.set(RIGHT_MOUSE, false);
+		}
 		BlockPos stand = test.target().offset(0, 0, -2);
 		if (caseTick == 1) {
 			if (item(test.held()) == Items.AIR || (test.pre() != null && item(test.pre()) == Items.AIR)) {
@@ -145,7 +156,7 @@ public final class UnderlayClientSelfTest {
 			client.player.setXRot(pitchFor(0.0));
 		} else if (caseTick == 35 && test.pre() != null) {
 			OUT.add("INFO " + test.name() + ": placing " + test.pre() + " first, aiming at " + aimDescription(client));
-			((MinecraftUseInvoker) client).underlay$startUseItem();
+			pressRightMouse();
 		} else if (caseTick == 60) {
 			if (test.pre() != null) {
 				OUT.add("INFO " + test.name() + ": after placing, block at target is " + client.level.getBlockState(test.target()).getBlock());
@@ -156,7 +167,7 @@ public final class UnderlayClientSelfTest {
 			client.player.setXRot(pitchFor(test.aimHeight()));
 		} else if (caseTick == 95) {
 			OUT.add("INFO " + test.name() + ": holding " + client.player.getMainHandItem() + ", aiming at " + aimDescription(client));
-			((MinecraftUseInvoker) client).underlay$startUseItem();
+			pressRightMouse();
 		} else if (caseTick == 135) {
 			BlockPos target = test.target();
 			boolean overlay = UnderlayManagerClient.hasOverlay(target);
