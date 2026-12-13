@@ -26,7 +26,7 @@ import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 
-@Mixin(Minecraft.class)
+@Mixin(value = Minecraft.class, priority = 500)
 public class MinecraftClientMixin {
     @Shadow public HitResult hitResult;
     
@@ -64,6 +64,36 @@ public class MinecraftClientMixin {
             UnderlayClient.breakOverlay(client, overlayPos);
             cir.setReturnValue(false);
             cir.cancel();
+        }
+    }
+
+    @org.spongepowered.asm.mixin.Unique
+    private static long underlay$lastPlaceUnder;
+
+    // 26.4 port: carpet in hand + right-click a bed, anvil, table and so on slides the carpet under it.
+    // Sent straight to the server so other mods' right-click handling can't swallow it.
+    @Inject(method = "startUseItem", at = @At("HEAD"), cancellable = true)
+    private void placeCarpetUnder(CallbackInfo ci) {
+        Minecraft client = Minecraft.getInstance();
+        Player player = client.player;
+        if (player == null || client.level == null || !(this.hitResult instanceof BlockHitResult blockHit) || blockHit.getType() != HitResult.Type.BLOCK) {
+            return;
+        }
+        BlockPos pos = blockHit.getBlockPos();
+        for (InteractionHand hand : InteractionHand.values()) {
+            net.minecraft.world.item.ItemStack stack = player.getItemInHand(hand);
+            if (!com.dooji.underlay.UnderlayPlacement.wantsPlaceUnder(player, client.level, pos, stack)) {
+                continue;
+            }
+            long now = System.currentTimeMillis();
+            if (now - underlay$lastPlaceUnder > 200) {
+                underlay$lastPlaceUnder = now;
+                com.dooji.underlay.UnderlayPlacement.debug(client.level, "right-click with carpet on " + client.level.getBlockState(pos) + ": asking server to slide it under");
+                ClientPlayNetworking.send(new com.dooji.underlay.network.payloads.PlaceUnderPayload(pos, hand == InteractionHand.OFF_HAND));
+                player.swing(hand, SwingAnimation.DEFAULT, false);
+            }
+            ci.cancel();
+            return;
         }
     }
 

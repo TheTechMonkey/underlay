@@ -46,7 +46,7 @@ public final class UnderlayPlacement {
 	private UnderlayPlacement() {
 	}
 
-	private static void debug(Level level, String message) {
+	public static void debug(Level level, String message) {
 		Underlay.LOGGER.info("[underlay-debug " + (level != null && level.isClientSide() ? "client" : "server") + "] " + message);
 	}
 
@@ -124,6 +124,53 @@ public final class UnderlayPlacement {
 		playPlace(serverLevel, pos, overlay);
 		player.swing(hand, net.minecraft.world.item.component.SwingAnimation.DEFAULT, true);
 		return InteractionResult.SUCCESS_SERVER;
+	}
+
+	/** True when this stack is a carpet that could slide under the block at pos (client-side check). */
+	public static boolean wantsPlaceUnder(Player player, Level level, BlockPos pos, ItemStack stack) {
+		if (player.isSpectator() || player.isShiftKeyDown()) {
+			return false;
+		}
+		if (!(stack.getItem() instanceof BlockItem blockItem) || !(blockItem.getBlock() instanceof CarpetBlock)) {
+			return false;
+		}
+		return canHostCarpet(level, pos, level.getBlockState(pos));
+	}
+
+	/** Server side of the client's direct request (bypasses other mods' right-click handling). */
+	public static void placeUnderFromClient(ServerPlayer player, BlockPos pos, InteractionHand hand) {
+		if (!(player.level() instanceof ServerLevel level) || !player.isWithinBlockInteractionRange(pos, 1.0)) {
+			debug(player.level(), "place-under request at " + pos.toShortString() + " ignored: out of reach");
+			return;
+		}
+		ItemStack stack = player.getItemInHand(hand);
+		if (!(stack.getItem() instanceof BlockItem blockItem) || !(blockItem.getBlock() instanceof CarpetBlock carpet)) {
+			return;
+		}
+		BlockState host = level.getBlockState(pos);
+		if (!canHostCarpet(level, pos, host)) {
+			debug(level, "place-under request on " + host + ": no room under it");
+			return;
+		}
+		if (!UnderlayRegistry.isOverlayBlock(level, carpet) || !UnderlayRegistry.canPlaceOverlayOn(level, host.getBlock())) {
+			debug(level, "place-under request blocked by overlay registry rules");
+			return;
+		}
+		if (UnderlayManager.hasOverlay(level, pos) && UnderlayManager.getOverlay(level, pos).getBlock() == carpet) {
+			return;
+		}
+		if (!level.mayInteract(player, pos)) {
+			debug(level, "place-under request blocked: player may not build here");
+			return;
+		}
+		BlockState overlay = carpet.defaultBlockState();
+		UnderlayManager.addOverlay(player, level, pos, overlay, carpet);
+		if (!player.isCreative()) {
+			stack.shrink(1);
+		}
+		playPlace(level, pos, overlay);
+		player.swing(hand, net.minecraft.world.item.component.SwingAnimation.DEFAULT, true);
+		debug(level, "place-under request on " + host + ": overlay added " + UnderlayManager.hasOverlay(level, pos));
 	}
 
 	/** Mixin hook on BlockState.canBeReplaced(context): lets a non-full block take a carpet's space. */

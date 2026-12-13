@@ -41,6 +41,7 @@ public class UnderlayNetworking {
 		PayloadTypeRegistry.serverboundPlay().register(PickItemFromOverlayPayload.ID, PickItemFromOverlayPayload.CODEC);
 		PayloadTypeRegistry.serverboundPlay().register(RequestOverlaySyncPayload.ID, RequestOverlaySyncPayload.CODEC);
 		PayloadTypeRegistry.serverboundPlay().register(DyeOverlayPayload.ID, DyeOverlayPayload.CODEC);
+		PayloadTypeRegistry.serverboundPlay().register(com.dooji.underlay.network.payloads.PlaceUnderPayload.ID, com.dooji.underlay.network.payloads.PlaceUnderPayload.CODEC);
 
 		ServerPlayConnectionEvents.JOIN.register((handler, sender, server) -> {
 			syncOverlaysToPlayer(handler.getPlayer());
@@ -108,6 +109,12 @@ public class UnderlayNetworking {
 					}
 				}
 			}
+		});
+
+		ServerPlayNetworking.registerGlobalReceiver(com.dooji.underlay.network.payloads.PlaceUnderPayload.ID, (payload, context) -> {
+			ServerPlayer player = context.player();
+			com.dooji.underlay.UnderlayPlacement.placeUnderFromClient(player, payload.pos(),
+					payload.offHand() ? net.minecraft.world.InteractionHand.OFF_HAND : net.minecraft.world.InteractionHand.MAIN_HAND);
 		});
 
 		ServerPlayNetworking.registerGlobalReceiver(DyeOverlayPayload.ID, (payload, context) -> {
