@@ -14,6 +14,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 import com.dooji.underlay.UnderlayRenderer;
 
 import com.mojang.blaze3d.vertex.BufferBuilder;
+import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexSorting;
 import net.fabricmc.fabric.api.client.renderer.v1.Renderer;
 import net.fabricmc.fabric.api.client.renderer.v1.mesh.QuadEmitter;
@@ -62,7 +63,8 @@ public abstract class SectionCompilerMixin {
 
         Renderer renderer = Renderer.get();
         AltModelBlockRenderer blockRenderer = renderer.altModelBlockRenderer(ambientOcclusion, true, blockColors);
-        QuadEmitter quadEmitter = renderer.quadEmitter(quad -> quad.buffer(OverlayTexture.NO_OVERLAY, invokeGetOrBeginLayer(startedLayers, builders, quad.chunkLayer())));
+        PoseStack.Pose identity = new PoseStack().last();
+        QuadEmitter quadEmitter = renderer.quadEmitter(quad -> quad.buffer(OverlayTexture.NO_OVERLAY, identity, invokeGetOrBeginLayer(startedLayers, builders, quad.chunkLayer())));
         UnderlayRenderer.renderSectionOverlays(region, blockRenderer, quadEmitter, blockModelSet, overlays);
     }
 }

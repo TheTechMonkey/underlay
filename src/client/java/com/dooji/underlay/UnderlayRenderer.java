@@ -8,7 +8,7 @@ import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import net.fabricmc.fabric.api.client.renderer.v1.mesh.QuadEmitter;
 import net.fabricmc.fabric.api.client.renderer.v1.render.AltModelBlockRenderer;
-import net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderContext;
+import net.fabricmc.fabric.api.client.rendering.v1.level.LevelSubmitContext;
 import net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderEvents;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
@@ -124,12 +124,12 @@ public class UnderlayRenderer {
         }
     }
 
-    private static PoseStack getMatrices(LevelRenderContext context) {
+    private static PoseStack getMatrices(LevelSubmitContext context) {
         PoseStack matrices = context.poseStack();
         return matrices != null ? matrices : new PoseStack();
     }
 
-    private static void renderOverlayBlockEntities(LevelRenderContext context) {
+    private static void renderOverlayBlockEntities(LevelSubmitContext context) {
         if (BE_STATES.isEmpty()) {
             return;
         }
@@ -137,7 +137,7 @@ public class UnderlayRenderer {
         renderBlockEntities(context);
     }
 
-    private static void renderBlockEntities(LevelRenderContext context) {
+    private static void renderBlockEntities(LevelSubmitContext context) {
         Minecraft client = Minecraft.getInstance();
         PoseStack matrices = getMatrices(context);
         LevelRenderState worldState = context.levelState();
