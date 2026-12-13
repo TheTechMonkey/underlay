@@ -5,6 +5,7 @@
 	"client": [
 		"ClientPlayerInteractionManagerAccessor",
 		"MinecraftClientMixin",
+		"MinecraftUseInvoker",
 		"SectionCompilerMixin"
 	],
 	"injectors": {

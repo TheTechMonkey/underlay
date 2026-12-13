@@ -35,6 +35,7 @@ public class UnderlayClient implements ClientModInitializer {
 		}
 
 		ClientTickEvents.END_CLIENT_TICK.register(this::onClientTick);
+		UnderlayClientSelfTest.register();
 
 		ClientPlayNetworking.registerGlobalReceiver(SyncOverlaysPayload.ID, (payload, context) -> {
 			Minecraft client = Minecraft.getInstance();
