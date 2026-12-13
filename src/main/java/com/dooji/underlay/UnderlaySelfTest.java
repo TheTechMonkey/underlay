@@ -42,6 +42,27 @@ public final class UnderlaySelfTest {
 		}
 		List<String> out = new ArrayList<>();
 		try {
+			Object event = net.fabricmc.fabric.api.event.player.UseBlockCallback.EVENT;
+			for (Class<?> c = event.getClass(); c != null; c = c.getSuperclass()) {
+				for (java.lang.reflect.Field field : c.getDeclaredFields()) {
+					if (!field.getType().isArray()) {
+						continue;
+					}
+					field.setAccessible(true);
+					Object handlers = field.get(event);
+					if (handlers == null) {
+						continue;
+					}
+					for (int i = 0; i < java.lang.reflect.Array.getLength(handlers); i++) {
+						Object handler = java.lang.reflect.Array.get(handlers, i);
+						out.add("INFO use-block listener " + i + ": " + handler.getClass().getName());
+					}
+				}
+			}
+		} catch (Throwable t) {
+			out.add("INFO could not list use-block listeners: " + t);
+		}
+		try {
 			ServerLevel level = server.overworld();
 			int bx = 200, y = 200, bz = 200;
 			for (int cx = (bx - 8) >> 4; cx <= (bx + 30) >> 4; cx++) {
