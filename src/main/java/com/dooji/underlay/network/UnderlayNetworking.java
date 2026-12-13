@@ -27,6 +27,7 @@ import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.Containers;
 import net.minecraft.world.InteractionHand;
+import net.minecraft.world.item.component.SwingAnimation;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.state.BlockState;
@@ -114,7 +115,7 @@ public class UnderlayNetworking {
 			ServerLevel world = (ServerLevel) player.level();
 			BlockPos pos = payload.pos();
 
-			if (!world.mayInteract(player, pos) || !player.canInteractWithBlock(pos, 1.0) || !UnderlayManager.hasOverlay(world, pos)) {
+			if (!world.mayInteract(player, pos) || !player.isWithinBlockInteractionRange(pos, 1.0) || !UnderlayManager.hasOverlay(world, pos)) {
 				return;
 			}
 
@@ -130,7 +131,7 @@ public class UnderlayNetworking {
 			if (!player.isCreative()) {
 				dye.shrink(1);
 			}
-			player.swing(hand, true);
+			player.swing(hand, SwingAnimation.DEFAULT, true);
 		});
 
 		ServerPlayNetworking.registerGlobalReceiver(RequestOverlaySyncPayload.ID, (payload, context) -> {

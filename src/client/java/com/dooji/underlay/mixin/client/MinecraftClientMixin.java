@@ -18,6 +18,7 @@ import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.minecraft.client.Minecraft;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.InteractionHand;
+import net.minecraft.world.item.component.SwingAnimation;
 import net.minecraft.world.item.DyeColor;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.entity.player.Player;
@@ -90,7 +91,7 @@ public class MinecraftClientMixin {
             return;
         }
         ClientPlayNetworking.send(new DyeOverlayPayload(overlayPos));
-        player.swing(hand);
+        player.swing(hand, SwingAnimation.DEFAULT, false);
         ci.cancel();
     }
 
