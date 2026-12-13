@@ -8,14 +8,15 @@ import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.permissions.Permission;
+import net.minecraft.server.permissions.PermissionCheck;
 import net.minecraft.server.permissions.PermissionLevel;
 
 public class UnderlayCommands {
 	public static void register() {
 		CommandRegistrationCallback.EVENT.register((dispatcher, registryAccess, environment) ->
 				dispatcher.register(Commands.literal("underlay")
-						.requires(source -> source.permissions().hasPermission(
-								new Permission.HasCommandLevel(PermissionLevel.byId(UnderlayConfig.getCommandsOpLevel()))))
+						.requires(Commands.hasPermission(new PermissionCheck.Require(
+								new Permission.HasCommandLevel(PermissionLevel.byId(UnderlayConfig.getCommandsOpLevel())))))
 						.then(Commands.literal("config")
 								.then(Commands.literal("edit")
 										.then(Commands.literal(UnderlayConfig.PLACE_ON_REPLACEABLE_BLOCKS_KEY)
