@@ -102,9 +102,14 @@ public final class UnderlayRegistry {
 		return isDefaultOverlayType(block);
 	}
 
+	/** Any carpet: wool and moss carpets (CarpetBlock) and pale moss carpet (MossyCarpetBlock, a separate type). */
+	public static boolean isCarpetLike(Block block) {
+		return block instanceof CarpetBlock || block instanceof net.minecraft.world.level.block.MossyCarpetBlock;
+	}
+
 	/** The block types Underlay accepts as overlays out of the box. */
 	public static boolean isDefaultOverlayType(Block block) {
-		return block instanceof CarpetBlock
+		return isCarpetLike(block)
                 || block instanceof ButtonBlock
                 || block instanceof TrapDoorBlock
                 || block instanceof PressurePlateBlock

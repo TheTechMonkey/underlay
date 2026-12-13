@@ -52,7 +52,7 @@ public final class UnderlayPlacement {
 
 	/** True when a carpet fits under this block: something is there, it is not a full block, and the floor strip is not fully covered. */
 	public static boolean canHostCarpet(Level level, BlockPos pos, BlockState state) {
-		if (state.isAir() || !state.getFluidState().isEmpty() || state.getBlock() instanceof CarpetBlock || state.canBeReplaced()) {
+		if (state.isAir() || !state.getFluidState().isEmpty() || UnderlayRegistry.isCarpetLike(state.getBlock()) || state.canBeReplaced()) {
 			return false;
 		}
 		if (isDecocraft(state.getBlock())) {
@@ -74,7 +74,7 @@ public final class UnderlayPlacement {
 
 	/** Mixin hook on the plain BlockState.canBeReplaced(): Decocraft checks a furniture footprint with it. */
 	public static boolean carpetReplaceableDuringPlace(BlockState state) {
-		return state.getBlock() instanceof CarpetBlock && SWAP_ALLOWED.get()[0];
+		return UnderlayRegistry.isCarpetLike(state.getBlock()) && SWAP_ALLOWED.get()[0];
 	}
 
 	private static boolean isPlainOverlayType(Block block) {
@@ -87,7 +87,7 @@ public final class UnderlayPlacement {
 			return InteractionResult.PASS;
 		}
 		ItemStack stack = player.getItemInHand(hand);
-		if (!(stack.getItem() instanceof BlockItem blockItem) || !(blockItem.getBlock() instanceof CarpetBlock)) {
+		if (!(stack.getItem() instanceof BlockItem blockItem) || !UnderlayRegistry.isCarpetLike(blockItem.getBlock())) {
 			return InteractionResult.PASS;
 		}
 		Block carpet = blockItem.getBlock();
@@ -115,7 +115,7 @@ public final class UnderlayPlacement {
 			debug(level, "blocked: player may not build here");
 			return InteractionResult.FAIL;
 		}
-		BlockState overlay = carpet.defaultBlockState();
+		BlockState overlay = carpetOverlayState(carpet);
 		UnderlayManager.addOverlay(serverPlayer, serverLevel, pos, overlay, carpet);
 		debug(level, "overlay added: " + UnderlayManager.hasOverlay(serverLevel, pos));
 		if (!player.isCreative()) {
@@ -131,7 +131,7 @@ public final class UnderlayPlacement {
 		if (player.isSpectator() || player.isShiftKeyDown()) {
 			return false;
 		}
-		if (!(stack.getItem() instanceof BlockItem blockItem) || !(blockItem.getBlock() instanceof CarpetBlock)) {
+		if (!(stack.getItem() instanceof BlockItem blockItem) || !UnderlayRegistry.isCarpetLike(blockItem.getBlock())) {
 			return false;
 		}
 		return canHostCarpet(level, pos, level.getBlockState(pos));
@@ -144,9 +144,10 @@ public final class UnderlayPlacement {
 			return;
 		}
 		ItemStack stack = player.getItemInHand(hand);
-		if (!(stack.getItem() instanceof BlockItem blockItem) || !(blockItem.getBlock() instanceof CarpetBlock carpet)) {
+		if (!(stack.getItem() instanceof BlockItem blockItem) || !UnderlayRegistry.isCarpetLike(blockItem.getBlock())) {
 			return;
 		}
+		Block carpet = blockItem.getBlock();
 		BlockState host = level.getBlockState(pos);
 		if (!canHostCarpet(level, pos, host)) {
 			debug(level, "place-under request on " + host + ": no room under it");
@@ -163,7 +164,7 @@ public final class UnderlayPlacement {
 			debug(level, "place-under request blocked: player may not build here");
 			return;
 		}
-		BlockState overlay = carpet.defaultBlockState();
+		BlockState overlay = carpetOverlayState(carpet);
 		UnderlayManager.addOverlay(player, level, pos, overlay, carpet);
 		if (!player.isCreative()) {
 			stack.shrink(1);
@@ -175,7 +176,7 @@ public final class UnderlayPlacement {
 
 	/** Mixin hook on BlockState.canBeReplaced(context): lets a non-full block take a carpet's space. */
 	public static boolean carpetReplaceable(BlockState carpetState, BlockPlaceContext context) {
-		if (!(carpetState.getBlock() instanceof CarpetBlock)) {
+		if (!UnderlayRegistry.isCarpetLike(carpetState.getBlock())) {
 			return false;
 		}
 		boolean ok = qualifiesForCarpetSwap(context);
@@ -193,7 +194,7 @@ public final class UnderlayPlacement {
 			return false;
 		}
 		Block placing = blockItem.getBlock();
-		if (placing instanceof CarpetBlock || isPlainOverlayType(placing)) {
+		if (UnderlayRegistry.isCarpetLike(placing) || isPlainOverlayType(placing)) {
 			return false;
 		}
 		if (isDecocraft(placing)) {
@@ -217,7 +218,7 @@ public final class UnderlayPlacement {
 			return;
 		}
 		BlockState old = level.getBlockState(pos);
-		if (!(old.getBlock() instanceof CarpetBlock)) {
+		if (!UnderlayRegistry.isCarpetLike(old.getBlock())) {
 			return;
 		}
 		List<PendingCarpet> pending = PENDING.get();
@@ -261,6 +262,15 @@ public final class UnderlayPlacement {
 				Containers.dropItemStack(level, pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5, new ItemStack(entry.carpet().getBlock()));
 			}
 		}
+	}
+
+	/** Lying-flat state for a carpet; pale moss carpet needs its base turned on or it renders as nothing. */
+	private static BlockState carpetOverlayState(Block carpet) {
+		BlockState state = carpet.defaultBlockState();
+		if (state.hasProperty(net.minecraft.world.level.block.MossyCarpetBlock.BASE)) {
+			state = state.setValue(net.minecraft.world.level.block.MossyCarpetBlock.BASE, true);
+		}
+		return state;
 	}
 
 	private static void playPlace(ServerLevel level, BlockPos pos, BlockState state) {

@@ -44,6 +44,8 @@ public final class UnderlayClientSelfTest {
 			new Case("carpet under anvil", BASE.offset(0, 0, 2), "minecraft:white_carpet", null, false, false, 0.35),
 			new Case("carpet under grindstone", BASE.offset(4, 0, 2), "minecraft:lime_carpet", null, false, false, 0.35),
 			new Case("carpet under bed", BASE.offset(8, 0, 2), "minecraft:blue_carpet", null, false, false, 0.35),
+			new Case("pale moss carpet under Decocraft table", BASE.offset(66, 0, 2), "minecraft:pale_moss_carpet", "decocraft:kitchen_table_oak", false, false, 0.75),
+			new Case("moss carpet under Decocraft chair", BASE.offset(72, 0, 2), "minecraft:moss_carpet", "decocraft:chair_1_oak", false, false, 0.5),
 			new Case("bed onto carpet", BASE.offset(12, 0, 2), "minecraft:red_bed", null, true, true, 0.03),
 			new Case("carpet under Decocraft kitchen table", BASE.offset(18, 0, 2), "minecraft:white_carpet", "decocraft:kitchen_table_oak", false, false, 0.75),
 			new Case("Decocraft kitchen table onto carpet", BASE.offset(24, 0, 2), "decocraft:kitchen_table_oak", null, true, true, 0.03),
@@ -174,10 +176,10 @@ public final class UnderlayClientSelfTest {
 			BlockState now = client.level.getBlockState(target);
 			boolean ok;
 			if (test.expectFurniture()) {
-				ok = !now.isAir() && !(now.getBlock() instanceof net.minecraft.world.level.block.CarpetBlock) && overlay;
+				ok = !now.isAir() && !UnderlayRegistry.isCarpetLike(now.getBlock()) && overlay;
 				OUT.add("INFO " + test.name() + ": block now " + now.getBlock() + ", carpet kept " + overlay);
 			} else {
-				ok = overlay && !(client.level.getBlockState(target.above()).getBlock() instanceof net.minecraft.world.level.block.CarpetBlock);
+				ok = overlay && !UnderlayRegistry.isCarpetLike(client.level.getBlockState(target.above()).getBlock());
 				OUT.add("INFO " + test.name() + ": block " + now.getBlock() + ", carpet under " + overlay + ", above " + client.level.getBlockState(target.above()).getBlock());
 			}
 			OUT.add((ok ? "PASS " : "FAIL ") + test.name());
@@ -189,7 +191,7 @@ public final class UnderlayClientSelfTest {
 	private static void setUpArena(IntegratedServer server) {
 		server.execute(() -> {
 			ServerLevel level = server.overworld();
-			for (int x = BASE.getX() - 4; x <= BASE.getX() + 66; x++) {
+			for (int x = BASE.getX() - 4; x <= BASE.getX() + 78; x++) {
 				for (int z = BASE.getZ() - 4; z <= BASE.getZ() + 8; z++) {
 					for (int y = BASE.getY() - 1; y <= BASE.getY() + 4; y++) {
 						BlockPos pos = new BlockPos(x, y, z);

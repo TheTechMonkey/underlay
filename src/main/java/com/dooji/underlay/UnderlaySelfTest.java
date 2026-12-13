@@ -128,6 +128,13 @@ public final class UnderlaySelfTest {
 			use(player, level, Items.CARPET.white(), floorF.below(), Direction.UP);
 			check(out, "F carpet on floor", level.getBlockState(floorF).is(Blocks.CARPET.white()));
 
+			// H: pale moss carpet (a different block type from wool carpets) under a bed
+			BlockPos bedH = new BlockPos(bx + 22, y, bz - 3);
+			use(player, level, Items.BED.red(), bedH.below(), Direction.UP);
+			use(player, level, Items.PALE_MOSS_CARPET, bedH, Direction.UP);
+			check(out, "H pale moss carpet slides under bed", UnderlayManager.hasOverlay(level, bedH)
+					&& UnderlayManager.getOverlay(level, bedH).is(Blocks.PALE_MOSS_CARPET));
+
 			// G: nothing left switched on after placing
 			check(out, "G carpet not replaceable outside placement", !Blocks.CARPET.white().defaultBlockState().canBeReplaced());
 		} catch (Throwable t) {
