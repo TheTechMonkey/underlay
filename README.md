@@ -44,3 +44,6 @@ Added in the port:
 - **Carpet under existing furniture:** right-click a bed, table, chest or any block with room under it while holding a carpet, and the carpet slides underneath instead of the block reacting (no sleeping or opening). Sneak to get the normal behavior.
 - **Furniture onto carpet:** place a bed, table, chest, Decocraft furniture or other non-full block onto a carpet and it takes the carpet's space, keeping the carpet underneath. Full blocks still stack on top, and sneaking always stacks on top.
 - **Dye overlays:** right-click a carpet or wool overlay with a dye to recolor it. The block on top (a bed, for example) is left alone. Works with any mod's carpet or wool that has the same `<color>_carpet` or `<color>_wool` naming, and fits alongside Wool Tweaks, which recolors normally placed wool and carpet.
+
+Fixed in the port (tm2):
+- **No more vanishing slabs:** when a block's normal placement is refused (for example because you are standing in the spot, which happens all the time while building out a slab platform), Underlay no longer hides the item inside the block you clicked. An overlay is only placed where it would actually show beside the block that is already there.

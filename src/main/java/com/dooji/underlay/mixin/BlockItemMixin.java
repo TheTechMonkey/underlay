@@ -25,6 +25,9 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.sounds.BlockSoundSet;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.shapes.BooleanOp;
+import net.minecraft.world.phys.shapes.Shapes;
+import net.minecraft.world.phys.shapes.VoxelShape;
 import com.dooji.underlay.UnderlayRegistry;
 
 @Mixin(BlockItem.class)
@@ -117,6 +120,10 @@ public abstract class BlockItemMixin {
 			return;
 		}
 
+		if (!fitsBesideExisting(self, block, overlay, existing, world, pos)) {
+			return;
+		}
+
 		ItemStack stack = context.getItemInHand();
 
 		if (!world.isClientSide()) {
@@ -145,6 +152,25 @@ public abstract class BlockItemMixin {
 
 		cir.setReturnValue(world.isClientSide() ? InteractionResult.SUCCESS : InteractionResult.SUCCESS_SERVER);
 		cir.cancel();
+	}
+
+	/**
+	 * True if the overlay would actually show beside the block already there. Without this, a slab
+	 * whose normal placement was refused (for example because the player is standing in the spot,
+	 * which happens all the time while building out a slab platform) was put inside the slab that
+	 * was clicked, where it can't be seen, and the item was used up.
+	 */
+	private static boolean fitsBesideExisting(BlockItem self, Block block, BlockState overlay, BlockState existing, Level world, BlockPos pos) {
+		// Another mod's placement (such as Stepper's mixed slab) is not something to keep as an overlay.
+		if (overlay.getBlock() != block && !(self instanceof StandingAndWallBlockItem)) {
+			return false;
+		}
+		VoxelShape overlayShape = overlay.getShape(world, pos);
+		if (overlayShape.isEmpty()) {
+			return true;
+		}
+		// The overlay has to stick out of the block that is already there.
+		return Shapes.joinIsNotEmpty(overlayShape, existing.getShape(world, pos), BooleanOp.ONLY_FIRST);
 	}
 
 	private static BlockState resolveOverlayState(BlockItem self, Block fallbackBlock, BlockPlaceContext context, Direction clickedSide) {
