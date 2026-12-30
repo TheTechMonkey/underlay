@@ -47,3 +47,6 @@ Added in the port:
 
 Fixed in the port (tm2):
 - **No more vanishing slabs:** when a block's normal placement is refused (for example because you are standing in the spot, which happens all the time while building out a slab platform), Underlay no longer hides the item inside the block you clicked. An overlay is only placed where it would actually show beside the block that is already there.
+
+Fixed in the port (tm3):
+- **No crash near Decocraft mirrors:** mirrors use the game's own chunk builder, which Sodium normally replaces, and Underlay still hooked into it the 26.3 way. Overlays now show up in reflections (and without Sodium) too.

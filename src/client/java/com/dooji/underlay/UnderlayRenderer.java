@@ -6,14 +6,14 @@ import java.util.HashSet;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
-import net.fabricmc.fabric.api.client.renderer.v1.mesh.QuadEmitter;
-import net.fabricmc.fabric.api.client.renderer.v1.render.AltModelBlockRenderer;
 import net.fabricmc.fabric.api.client.rendering.v1.level.LevelSubmitContext;
 import net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderEvents;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.renderer.SubmitNodeCollector;
+import net.minecraft.client.renderer.block.BlockQuadOutput;
 import net.minecraft.client.renderer.block.BlockStateModelSet;
+import net.minecraft.client.renderer.block.ModelBlockRenderer;
 import net.minecraft.client.renderer.blockentity.BlockEntityRenderDispatcher;
 import net.minecraft.client.renderer.blockentity.BlockEntityRenderer;
 import net.minecraft.client.renderer.blockentity.state.BlockEntityRenderState;
@@ -97,30 +97,17 @@ public class UnderlayRenderer {
         return sectionOverlays;
     }
 
-    public static void renderSectionOverlays(RenderSectionRegion region, AltModelBlockRenderer blockRenderer, QuadEmitter quadEmitter, BlockStateModelSet blockModelSet, Map<BlockPos, BlockState> overlays) {
+    public static void renderSectionOverlays(RenderSectionRegion region, ModelBlockRenderer blockRenderer, BlockQuadOutput output, BlockStateModelSet blockModelSet, Map<BlockPos, BlockState> overlays) {
         for (Map.Entry<BlockPos, BlockState> overlay : overlays.entrySet()) {
             BlockPos pos = overlay.getKey();
             BlockState state = overlay.getValue();
-            int x = SectionPos.sectionRelative(pos.getX());
-            int y = SectionPos.sectionRelative(pos.getY());
-            int z = SectionPos.sectionRelative(pos.getZ());
-
-            quadEmitter.pushTransform(quad -> {
-                for (int i = 0; i < 4; i++) {
-                    quad.pos(i,
-                        (quad.x(i) - x - 0.5F) * 1.001F + x + 0.5F,
-                        (quad.y(i) - y - 0.5F) * 1.001F + y + 0.5F,
-                        (quad.z(i) - z - 0.5F) * 1.001F + z + 0.5F
-                    );
-                }
-                return true;
-            });
-
-            try {
-                blockRenderer.tesselateBlock(quadEmitter, x, y, z, region, pos, state, blockModelSet.get(state), state.getSeed(pos));
-            } finally {
-                quadEmitter.popTransform();
-            }
+            blockRenderer.tesselateBlock(
+                output,
+                SectionPos.sectionRelative(pos.getX()),
+                SectionPos.sectionRelative(pos.getY()),
+                SectionPos.sectionRelative(pos.getZ()),
+                region, pos, state, new ScaledBlockStateModel(blockModelSet.get(state)), state.getSeed(pos)
+            );
         }
     }
 
